@@ -164,7 +164,7 @@ def _normalize_caption(raw: str) -> str:
 
 def make_openrouter_captioner(
     api_key: str,
-    model: str = "google/gemini-2.5-flash",
+    model: str = "z-ai/glm-5.3-flash",
     endpoint: str = "https://openrouter.ai/api/v1/chat/completions",
     timeout_sec: float = 60.0,
 ) -> Callable[[Path], str]:
