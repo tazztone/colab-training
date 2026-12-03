@@ -1,0 +1,75 @@
+job: "extension"
+config:
+  name: "__RUN_NAME__"
+  process:
+    - type: "diffusion_trainer"
+      training_folder: "__OUTPUT_DIR__"
+      device: "cuda"
+      trigger_word: "__TRIGGER_WORD__"
+      performance_log_every: 25
+
+      network:
+        type: "lokr"
+        lokr_full_rank: true
+        lokr_factor: 8
+        network_kwargs:
+          ignore_if_contains:
+            - "layers.22."
+
+      save:
+        dtype: "bf16"
+        save_every: 200
+        max_step_saves_to_keep: 10
+
+      datasets:
+        - folder_path: "__DATASET_DIR__"
+          caption_ext: "txt"
+          caption_dropout_rate: 0.05
+          shuffle_tokens: false
+          cache_latents_to_disk: true
+          cache_text_embeddings: false
+          resolution: [768, 1024]
+
+      train:
+        batch_size: 1
+        steps: 1600
+        gradient_accumulation: 1
+        train_unet: true
+        train_text_encoder: false
+        gradient_checkpointing: true
+        noise_scheduler: "flowmatch"
+        timestep_type: "sigmoid"
+        content_or_style: "balanced"
+        optimizer: "adamw8bit"
+        lr: 0.0001
+        cache_text_embeddings: false
+        ema_config:
+          use_ema: false
+        dtype: "bf16"
+
+      model:
+        name_or_path: "OpenMOSS-Team/MOSS-Image-Base"
+        arch: "moss_image:base"
+        quantize: false
+        qtype: "convrot8"
+        quantize_te: false
+        qtype_te: "convrot8"
+        low_vram: false
+        model_kwargs:
+          uncond_skip_layers: [22]
+
+      sample:
+        sampler: "flowmatch"
+        sample_every: 200
+        width: 1024
+        height: 1024
+        prompts:
+          - "[trigger], close-up portrait smiling softly in natural window light, candid 85mm photography"
+          - "[trigger], side profile looking over shoulder in a sunlit cafe, wearing a green knit sweater"
+          - "[trigger], full body shot walking down a rainy city street at night, dark trench coat, neon reflections"
+          - "[trigger], waist-up shot outdoors in harsh midday sun, wearing a plain white t-shirt, neutral expression"
+        neg: "nsfw, worst quality, bad anatomy, watermark, jpeg artifact"
+        seed: 42
+        walk_seed: true
+        guidance_scale: 3.0
+        sample_steps: 30
