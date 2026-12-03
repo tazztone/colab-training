@@ -6,23 +6,26 @@ Dead-simple, crash-safe MOSS-Image character LoKr training harness for Google Co
 
 ## 3-Step Quickstart
 
-1. Upload your character image archive (20–45 images, `.zip`) to `/content/drive/MyDrive/datasets/my_char.zip`.
-2. Open [`colab_launch.ipynb`](colab_launch.ipynb) via the **Open in Colab** badge, select an **A100** or **L4** runtime, add `HF_TOKEN` (and optional `GEMINI_API_KEY`) to Colab Secrets, and click **Run All**.
+1. Upload your character image archive (20–45 images, `.zip`) to your Google Drive folder (e.g. `/content/drive/MyDrive/<your_folder>/my_char.zip`).
+2. Open [`colab_launch.ipynb`](colab_launch.ipynb) via the **Open in Colab** badge (requests **A100** + **High-RAM** `machine_shape: "hm"`), add `HF_TOKEN` (and optional `OPENROUTER_API_KEY` for `--caption`) to Colab Secrets, and click **Run All**.
 3. Open Colab's **Terminal** tab (`Ctrl+Shift+P` → *Antigravity CLI*), run `cd /content/trainer && agy`, and ask:
-   > Train a MOSS-Image character LoKr from `/content/drive/MyDrive/datasets/my_char.zip` as `my_char_v1` with trigger `ohwx`.
+   > Train a MOSS-Image character LoKr from `/content/drive/MyDrive/<your_folder>/my_char.zip` as `my_char_v1` with trigger `ohwx`.
 
-Or run the deterministic CLI directly without an agent:
+Or run the deterministic CLI directly without an agent (A100 40 GB preset; use `--caption-model` to pick any OpenRouter vision model, default `google/gemini-2.5-flash`):
 ```bash
 python3 scripts/prep_dataset.py \
-  --input /content/drive/MyDrive/datasets/my_char.zip \
+  --input /content/drive/MyDrive/<your_folder>/my_char.zip \
   --caption \
-  --drive-cache-dir /content/drive/MyDrive/datasets/my_char_prepped
+  --drive-cache-dir /content/drive/MyDrive/<your_folder>/my_char_prepped
 
 python3 scripts/run_job.py \
   --run-name my_char_v1 \
   --trigger ohwx \
-  --drive-out-dir /content/drive/MyDrive/lora_outputs
+  --profile a100_40g \
+  --drive-out-dir /content/drive/MyDrive/<your_folder>/lora_outputs
 ```
+
+> **Storage note:** Do **not** download base MOSS-Image or Qwen3.5 weights (~20–29 GB) to Google Drive. Colab pulls them directly from Hugging Face onto local NVMe at 300–800 MB/s (`HF_HUB_ENABLE_HF_TRANSFER=1` + `HF_XET_HIGH_PERFORMANCE=1`). Keep Drive for dataset `.zip`s, prepped caption/mask caches, and finished LoKr checkpoints.
 
 ## Hardware Profiles (`scripts/run_job.py`)
 

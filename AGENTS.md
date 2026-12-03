@@ -2,11 +2,12 @@
 
 ## Environment & Storage
 - Stage all active datasets, masks, latent caches, logs, and checkpoints on local NVMe (`/content/work/`). Never write active training outputs directly to `/content/drive/` FUSE.
-- Secrets (`HF_TOKEN`, `GEMINI_API_KEY`) live in `/content/work/.env` (created by `colab_launch.ipynb` Cell 1, `chmod 600`). Never copy `.env` into `/content/trainer` or Google Drive.
+- Do NOT store base MOSS-Image or Qwen3.5 weights on Google Drive; pull them directly from Hugging Face onto Colab NVMe (`HF_HUB_ENABLE_HF_TRANSFER=1` + `HF_XET_HIGH_PERFORMANCE=1`). Keep Drive for raw dataset zips, prepped caption/mask caches, and finished LoKr checkpoints.
+- Secrets (`HF_TOKEN`, `OPENROUTER_API_KEY`) live in `/content/work/.env` (created by `colab_launch.ipynb` Cell 1, `chmod 600`). Never copy `.env` into `/content/trainer` or Google Drive.
 
 ## Deterministic CLI First
 - Do NOT hand-edit YAML configs or spawn ad-hoc background sync loops. Always use:
-  - `python3 scripts/prep_dataset.py` (unzip/flatten, EXIF transpose, Gemini captioning, optional BiRefNet masking + QA contact sheet, Drive prep cache).
+  - `python3 scripts/prep_dataset.py` (unzip/flatten, EXIF transpose, OpenRouter VLM captioning, optional BiRefNet masking + QA contact sheet, Drive prep cache).
   - `python3 scripts/run_job.py` (GPU tier detection, YAML rendering + invariant checks, supervised `ai-toolkit/run.py` execution, crash-safe Drive sync with guaranteed final flush).
 
 ## Hardware Guardrails

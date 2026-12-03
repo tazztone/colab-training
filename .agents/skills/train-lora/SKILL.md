@@ -31,11 +31,12 @@ python3 scripts/prep_dataset.py \
    python3 scripts/run_job.py \
      --run-name <run_name> \
      --trigger <trigger_word> \
+     --profile a100_40g \
      --dataset-dir /content/work/dataset \
      --drive-out-dir /content/drive/MyDrive/lora_outputs \
      --dry-run
    ```
-   (Add `--use-masks` if masks passed QA.)
+   (Use `--profile auto` on A100 80 GB / L4, and add `--use-masks` if masks passed QA.)
 2. Launch live training (remove `--dry-run`). Prefer running in an active notebook cell or logged terminal command so Colab's idle monitor sees activity.
 
 ## 5. Monitor & Evaluate

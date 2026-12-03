@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
-"""Dataset ingestion, EXIF sanitization, Gemini captioning, and BiRefNet mask QA."""
+"""Dataset ingestion, EXIF sanitization, OpenRouter VLM captioning, and BiRefNet mask QA."""
 
 from __future__ import annotations
 
 import argparse
+import base64
+import io
 import json
 import os
 import re
 import shutil
 import sys
 import tempfile
+import urllib.request
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -159,21 +162,60 @@ def _normalize_caption(raw: str) -> str:
     return text
 
 
-def make_gemini_captioner(api_key: str, model: str = "gemini-2.5-flash") -> Callable[[Path], str]:
-    """Create a Gemini captioner callable using google-genai (lazy import)."""
-    from google import genai
-    from google.genai import types
-
-    client = genai.Client(api_key=api_key)
+def make_openrouter_captioner(
+    api_key: str,
+    model: str = "google/gemini-2.5-flash",
+    endpoint: str = "https://openrouter.ai/api/v1/chat/completions",
+    timeout_sec: float = 60.0,
+) -> Callable[[Path], str]:
+    """Create a stdlib-only OpenRouter vision captioner callable."""
 
     def _caption(img_path: Path) -> str:
-        with Image.open(img_path) as img:
-            resp = client.models.generate_content(
-                model=model,
-                contents=[CAPTION_SYSTEM_PROMPT, img],
-                config=types.GenerateContentConfig(temperature=0.2),
-            )
-        return resp.text or ""
+        with Image.open(img_path) as raw:
+            im = raw.convert("RGB")
+            im.thumbnail((1024, 1024), Image.Resampling.LANCZOS)
+            buf = io.BytesIO()
+            im.save(buf, format="JPEG", quality=85)
+        b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+        data_uri = f"data:image/jpeg;base64,{b64}"
+
+        payload = {
+            "model": model,
+            "temperature": 0.2,
+            "messages": [
+                {"role": "system", "content": CAPTION_SYSTEM_PROMPT},
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": "Caption this training image."},
+                        {"type": "image_url", "image_url": {"url": data_uri}},
+                    ],
+                },
+            ],
+        }
+        req = urllib.request.Request(
+            endpoint,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+                "HTTP-Referer": "https://github.com/tazztone/colab-training",
+                "X-Title": "colab-training",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+
+        content = data["choices"][0]["message"]["content"]
+        if isinstance(content, list):
+            parts = [
+                p.get("text", "")
+                for p in content
+                if isinstance(p, dict) and p.get("type") == "text"
+            ]
+            return " ".join(parts)
+        return str(content or "")
 
     return _caption
 
@@ -352,12 +394,12 @@ def mirror_prep_to_drive(
 
 
 def _resolve_api_key(env_file: Path | None) -> str | None:
-    if os.environ.get("GEMINI_API_KEY"):
-        return os.environ["GEMINI_API_KEY"]
+    if os.environ.get("OPENROUTER_API_KEY"):
+        return os.environ["OPENROUTER_API_KEY"]
     candidates = [env_file] if env_file else [Path("/content/work/.env"), REPO_ROOT / ".env"]
     for cand in candidates:
         if cand and cand.is_file():
-            val = load_env_file(cand).get("GEMINI_API_KEY")
+            val = load_env_file(cand).get("OPENROUTER_API_KEY")
             if val:
                 return val
     return None
@@ -373,7 +415,7 @@ def main() -> int:
     parser.add_argument("--allow-small", action="store_true")
     parser.add_argument("--caption", action="store_true")
     parser.add_argument("--overwrite-captions", action="store_true")
-    parser.add_argument("--caption-model", default="gemini-2.5-flash")
+    parser.add_argument("--caption-model", default="google/gemini-2.5-flash")
     parser.add_argument("--mask", action="store_true")
     parser.add_argument("--birefnet-model", default="ZhengPeng7/BiRefNet")
     parser.add_argument("--drive-cache-dir", type=Path, default=None)
@@ -394,10 +436,10 @@ def main() -> int:
         api_key = _resolve_api_key(args.env_file)
         if not api_key:
             raise RuntimeError(
-                "GEMINI_API_KEY not found in environment or .env file. "
-                "Add GEMINI_API_KEY to Colab Secrets and re-run Cell 1."
+                "OPENROUTER_API_KEY not found in environment or .env file. "
+                "Add OPENROUTER_API_KEY to Colab Secrets and re-run Cell 1."
             )
-        caption_fn = make_gemini_captioner(api_key, model=args.caption_model)
+        caption_fn = make_openrouter_captioner(api_key, model=args.caption_model)
         captioned = caption_dataset(
             args.output_dir, caption_fn, overwrite=args.overwrite_captions
         )

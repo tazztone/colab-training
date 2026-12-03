@@ -1,8 +1,11 @@
+import io
+import json
 import sys
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 from PIL import Image
 
@@ -143,6 +146,58 @@ class TestPrepDataset(unittest.TestCase):
             self.assertTrue((drive_cache / "masks" / "good.png").is_file())
             self.assertTrue((drive_cache / "mask_preview.jpg").is_file())
             self.assertEqual(len(copied), 5)
+
+    def test_openrouter_captioner_builds_payload_and_parses_response(self):
+        with tempfile.TemporaryDirectory() as td:
+            ds = Path(td)
+            Image.new("RGB", (1400, 1200), (120, 140, 160)).save(ds / "shot.png")
+
+            captured = {}
+
+            class FakeResp:
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *args):
+                    return False
+
+                def read(self):
+                    return json.dumps(
+                        {
+                            "choices": [
+                                {
+                                    "message": {
+                                        "content": "candid outdoor portrait wearing a dark jacket"
+                                    }
+                                }
+                            ]
+                        }
+                    ).encode("utf-8")
+
+            def fake_urlopen(req, timeout=60.0):
+                captured["url"] = req.full_url
+                captured["auth"] = req.get_header("Authorization")
+                captured["body"] = json.loads(req.data.decode("utf-8"))
+                return FakeResp()
+
+            with mock.patch("urllib.request.urlopen", side_effect=fake_urlopen):
+                fn = prep_dataset.make_openrouter_captioner(
+                    "test-key", model="google/gemini-2.5-flash"
+                )
+                written = prep_dataset.caption_dataset(ds, fn)
+
+            self.assertEqual(len(written), 1)
+            self.assertEqual(captured["url"], "https://openrouter.ai/api/v1/chat/completions")
+            self.assertEqual(captured["auth"], "Bearer test-key")
+            self.assertEqual(captured["body"]["model"], "google/gemini-2.5-flash")
+            img_part = captured["body"]["messages"][1]["content"][1]
+            self.assertTrue(
+                img_part["image_url"]["url"].startswith("data:image/jpeg;base64,")
+            )
+            self.assertEqual(
+                (ds / "shot.txt").read_text(encoding="utf-8").strip(),
+                "[trigger], candid outdoor portrait wearing a dark jacket",
+            )
 
 
 if __name__ == "__main__":
