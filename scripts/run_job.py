@@ -32,6 +32,25 @@ class GpuInfo:
 
 
 PROFILES: dict[str, dict[str, Any]] = {
+    "g4_96g": {
+        "name": "g4_96g",
+        "quantize": False,
+        "qtype": "convrot8",
+        "quantize_te": False,
+        "qtype_te": "convrot8",
+        "low_vram": False,
+        "cache_text_embeddings": False,
+        "caption_dropout_rate": 0.05,
+        "batch_size": 4,
+        "gradient_checkpointing": False,
+        "optimizer": "adamw",
+        "resolution": [768, 1024],
+        "save_every": 250,
+        "sample_every": 250,
+        "sample_width": 1024,
+        "sample_height": 1024,
+        "max_sample_prompts": 2,
+    },
     "a100_80g": {
         "name": "a100_80g",
         "quantize": False,
@@ -41,7 +60,12 @@ PROFILES: dict[str, dict[str, Any]] = {
         "low_vram": False,
         "cache_text_embeddings": False,
         "caption_dropout_rate": 0.05,
+        "batch_size": 1,
+        "gradient_checkpointing": True,
+        "optimizer": "adamw8bit",
         "resolution": [768, 1024],
+        "save_every": 200,
+        "sample_every": 200,
         "sample_width": 1024,
         "sample_height": 1024,
         "max_sample_prompts": 4,
@@ -55,7 +79,12 @@ PROFILES: dict[str, dict[str, Any]] = {
         "low_vram": False,
         "cache_text_embeddings": False,
         "caption_dropout_rate": 0.05,
+        "batch_size": 1,
+        "gradient_checkpointing": True,
+        "optimizer": "adamw8bit",
         "resolution": [768, 1024],
+        "save_every": 200,
+        "sample_every": 200,
         "sample_width": 1024,
         "sample_height": 1024,
         "max_sample_prompts": 4,
@@ -69,7 +98,12 @@ PROFILES: dict[str, dict[str, Any]] = {
         "low_vram": True,
         "cache_text_embeddings": True,
         "caption_dropout_rate": 0.0,
+        "batch_size": 1,
+        "gradient_checkpointing": True,
+        "optimizer": "adamw8bit",
         "resolution": [512, 768],
+        "save_every": 200,
+        "sample_every": 200,
         "sample_width": 768,
         "sample_height": 768,
         "max_sample_prompts": 2,
@@ -122,12 +156,14 @@ def select_hardware_profile(gpu: GpuInfo) -> dict[str, Any]:
     if gpu.compute_cap < (8, 0):
         raise RuntimeError(
             f"Unsupported GPU {gpu.name} (SM {gpu.compute_cap[0]}.{gpu.compute_cap[1]}). "
-            "MOSS-Image requires native bf16 (Ampere SM >= 8.0: L4, A100, RTX 30/40/50)."
+            "MOSS-Image requires native bf16 (Ampere SM >= 8.0: L4, A100, RTX PRO 6000 Blackwell)."
         )
     if gpu.vram_mib < 20000:
         raise RuntimeError(
             f"Insufficient VRAM on {gpu.name} ({gpu.vram_mib} MiB). Minimum 20000 MiB (L4 24GB)."
         )
+    if gpu.vram_mib >= 90000:
+        return dict(PROFILES["g4_96g"])
     if gpu.vram_mib >= 70000:
         return dict(PROFILES["a100_80g"])
     if gpu.vram_mib >= 38000:
@@ -198,7 +234,12 @@ def render_config(
     output_dir: Path,
     profile: dict[str, Any],
     steps: int,
-    save_every: int = 200,
+    save_every: int | None = None,
+    sample_every: int | None = None,
+    max_sample_prompts: int | None = None,
+    batch_size: int | None = None,
+    gradient_checkpointing: bool | None = None,
+    optimizer: str | None = None,
     lr: float = 0.0001,
     mask_dir: Path | None = None,
     mask_min_value: float = 0.1,
@@ -211,8 +252,27 @@ def render_config(
     proc["training_folder"] = str(output_dir)
     proc["trigger_word"] = trigger_word
 
-    proc["save"]["save_every"] = save_every
-    proc["save"]["max_step_saves_to_keep"] = max(8, (steps // save_every) + 2)
+    eff_save_every = int(save_every if save_every is not None else profile.get("save_every", 200))
+    eff_sample_every = int(
+        sample_every if sample_every is not None else profile.get("sample_every", eff_save_every)
+    )
+    eff_max_prompts = int(
+        max_sample_prompts
+        if max_sample_prompts is not None
+        else profile.get("max_sample_prompts", 4)
+    )
+    eff_batch_size = int(batch_size if batch_size is not None else profile.get("batch_size", 1))
+    eff_grad_ckpt = bool(
+        gradient_checkpointing
+        if gradient_checkpointing is not None
+        else profile.get("gradient_checkpointing", True)
+    )
+    eff_optimizer = str(
+        optimizer if optimizer is not None else profile.get("optimizer", "adamw8bit")
+    )
+
+    proc["save"]["save_every"] = eff_save_every
+    proc["save"]["max_step_saves_to_keep"] = max(8, (steps // eff_save_every) + 2)
 
     ds = proc["datasets"][0]
     ds["folder_path"] = str(dataset_dir)
@@ -227,7 +287,10 @@ def render_config(
         ds.pop("mask_min_value", None)
 
     train = proc["train"]
+    train["batch_size"] = eff_batch_size
     train["steps"] = int(steps)
+    train["gradient_checkpointing"] = eff_grad_ckpt
+    train["optimizer"] = eff_optimizer
     train["lr"] = float(lr)
     train["cache_text_embeddings"] = bool(profile["cache_text_embeddings"])
 
@@ -239,10 +302,10 @@ def render_config(
     model["low_vram"] = bool(profile["low_vram"])
 
     sample = proc["sample"]
-    sample["sample_every"] = save_every
+    sample["sample_every"] = eff_sample_every
     sample["width"] = int(profile["sample_width"])
     sample["height"] = int(profile["sample_height"])
-    sample["prompts"] = sample["prompts"][: int(profile["max_sample_prompts"])]
+    sample["prompts"] = sample["prompts"][:eff_max_prompts]
 
     validate_moss_invariants(cfg)
     return cfg
@@ -271,11 +334,16 @@ def main() -> int:
     parser.add_argument("--drive-out-dir", type=Path, default=None)
     parser.add_argument("--ai-toolkit-dir", type=Path, default=Path("/content/ai-toolkit"))
     parser.add_argument("--steps", type=int, default=None)
-    parser.add_argument("--save-every", type=int, default=200)
+    parser.add_argument("--save-every", type=int, default=None)
+    parser.add_argument("--sample-every", type=int, default=None)
+    parser.add_argument("--max-sample-prompts", type=int, default=None)
+    parser.add_argument("--batch-size", type=int, default=None)
+    parser.add_argument("--no-gradient-checkpointing", action="store_true")
+    parser.add_argument("--optimizer", choices=["adamw", "adamw8bit"], default=None)
     parser.add_argument("--lr", type=float, default=0.0001)
     parser.add_argument(
         "--profile",
-        choices=["auto", "a100_80g", "a100_40g", "l4_24g"],
+        choices=["auto", "g4_96g", "a100_80g", "a100_40g", "l4_24g"],
         default="auto",
     )
     parser.add_argument("--env-file", type=Path, default=None)
@@ -294,7 +362,9 @@ def main() -> int:
         print(f"[gpu] manual profile={profile['name']}")
 
     num_images = count_dataset_images(args.dataset_dir)
-    steps = args.steps if args.steps is not None else compute_steps(num_images, args.save_every)
+    save_every = args.save_every if args.save_every is not None else int(profile.get("save_every", 200))
+    steps = args.steps if args.steps is not None else compute_steps(num_images, save_every)
+    grad_ckpt = False if args.no_gradient_checkpointing else None
 
     mask_dir = args.mask_dir
     if mask_dir is None and args.use_masks:
@@ -309,7 +379,12 @@ def main() -> int:
         output_dir=args.output_dir,
         profile=profile,
         steps=steps,
-        save_every=args.save_every,
+        save_every=save_every,
+        sample_every=args.sample_every,
+        max_sample_prompts=args.max_sample_prompts,
+        batch_size=args.batch_size,
+        gradient_checkpointing=grad_ckpt,
+        optimizer=args.optimizer,
         lr=args.lr,
         mask_dir=mask_dir,
         mask_min_value=args.mask_min_value,

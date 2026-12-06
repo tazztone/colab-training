@@ -13,6 +13,7 @@
 ## Hardware Guardrails
 - Require NVIDIA Ampere+ (`SM >= 8.0`) and `>= 20 GB` VRAM. Reject T4 (`SM 7.5`, no native `bf16`).
 - `run_job.py` auto-selects verified VRAM profiles:
+  - **G4 96 GB (RTX PRO 6000 Blackwell, SM 12.0 — Recommended):** full `bf16` DiT + TE (`quantize: false`, `low_vram: false`), `batch_size: 2–4`, `gradient_checkpointing: false`, `optimizer: "adamw"` (native PyTorch SDPA + FP32 AdamW avoids older `bitsandbytes`/`xformers` `sm_120` kernel fallbacks), `[768, 1024]`, `sample_every: 250`, 2 sample prompts @ `1024x1024`.
   - **A100 80 GB:** full `bf16` DiT + TE, `[768, 1024]`, 4 sample prompts @ `1024x1024`.
   - **A100 40 GB:** `bf16` DiT + `convrot8` TE (`quantize_te: true, qtype_te: convrot8`), `[768, 1024]`.
   - **L4 24 GB:** `convrot8` DiT + TE (`quantize: true, quantize_te: true`), `low_vram: true`, `cache_text_embeddings: true` on both `train` and `datasets[0]`, `caption_dropout_rate: 0.0`, `[512, 768]`, 2 sample prompts @ `768x768`.
@@ -23,7 +24,7 @@
 - Always exclude block 22 from guidance and adapter weights:
   - `model.model_kwargs.uncond_skip_layers: [22]`
   - `network.network_kwargs.ignore_if_contains: ["layers.22."]`
-- Use `type: "lokr"`, `lokr_full_rank: true`, `lokr_factor: 8`, `optimizer: "adamw8bit"`, `lr: 0.0001`, `timestep_type: "sigmoid"`, `ema_config.use_ema: false`.
+- Use `type: "lokr"`, `lokr_full_rank: true`, `lokr_factor: 8`, `optimizer: "adamw"` (G4 96 GB) or `"adamw8bit"` (A100/L4), `lr: 0.0001`, `timestep_type: "sigmoid"`, `ema_config.use_ema: false`.
 - Use `[trigger]` placeholder in `.txt` captions and sample prompts; set `trigger_word` once in YAML.
 - If masked loss is enabled (`--mask-dir` / `--use-masks`), set `mask_min_value: 0.1` so background retains 10% gradient regularization.
 

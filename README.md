@@ -11,7 +11,7 @@ Dead-simple, crash-safe MOSS-Image character LoKr training harness for Google Co
 3. Open Colab's **Terminal** tab (`Ctrl+Shift+P` → *Antigravity CLI*), run `cd /content/trainer && agy`, and ask:
    > Train a MOSS-Image character LoKr from `/content/drive/MyDrive/<your_folder>/my_char.zip` as `my_char_v1` with trigger `ohwx`.
 
-Or run the deterministic CLI directly without an agent (A100 40 GB preset; use `--caption-model` to pick any OpenRouter vision model, default `google/gemini-2.5-flash`):
+Or run the deterministic CLI directly without an agent (G4 96 GB Blackwell preset; use `--caption-model` to pick any OpenRouter vision model, default `google/gemini-2.5-flash`):
 ```bash
 python3 scripts/prep_dataset.py \
   --input /content/drive/MyDrive/<your_folder>/my_char.zip \
@@ -21,22 +21,31 @@ python3 scripts/prep_dataset.py \
 python3 scripts/run_job.py \
   --run-name my_char_v1 \
   --trigger ohwx \
-  --profile a100_40g \
+  --profile g4_96g \
   --drive-out-dir /content/drive/MyDrive/<your_folder>/lora_outputs
 ```
 
-> **Storage note:** Do **not** download base MOSS-Image or Qwen3.5 weights (~20–29 GB) to Google Drive. Colab pulls them directly from Hugging Face onto local NVMe at 300–800 MB/s (`HF_HUB_ENABLE_HF_TRANSFER=1` + `HF_XET_HIGH_PERFORMANCE=1`). Keep Drive for dataset `.zip`s, prepped caption/mask caches, and finished LoKr checkpoints.
+> **Storage note:** Do **not** download base MOSS-Image or Qwen3.5 weights (~20–29 GB) to Google Drive, and never train directly off `/content/drive/` FUSE. Colab pulls weights directly from Hugging Face onto local NVMe (`HF_HUB_ENABLE_HF_TRANSFER=1` + `HF_XET_HIGH_PERFORMANCE=1`). Keep Drive for dataset `.zip`s, prepped caption/mask caches, and finished LoKr checkpoints.
 
 ## Hardware Profiles (`scripts/run_job.py`)
 
-| GPU Tier | DiT | Text Encoder (Qwen3.5-9B) | `low_vram` | `cache_text_embeddings` | Buckets |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **A100 80 GB** | `bf16` | `bf16` | `false` | `false` | `[768, 1024]` |
-| **A100 40 GB** | `bf16` | `convrot8` | `false` | `false` | `[768, 1024]` |
-| **L4 24 GB** | `convrot8` | `convrot8` | `true` | `true` (`dropout: 0.0`) | `[512, 768]` |
-| **T4 16 GB** | Rejected | Rejected | — | — | Unsupported (SM 7.5 lacks native `bf16`) |
+| GPU Tier | DiT | Text Encoder (Qwen3.5-9B) | `batch_size` / `grad_ckpt` | Optimizer | Sampling | Buckets |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **G4 96 GB (RTX PRO 6000 Blackwell)** | `bf16` | `bf16` | `4` (`2–4`) / `false` | `adamw` | `250` steps · `2` prompts | `[768, 1024]` |
+| **A100 80 GB** | `bf16` | `bf16` | `1` / `true` | `adamw8bit` | `200` steps · `4` prompts | `[768, 1024]` |
+| **A100 40 GB** | `bf16` | `convrot8` | `1` / `true` | `adamw8bit` | `200` steps · `4` prompts | `[768, 1024]` |
+| **L4 24 GB** | `convrot8` | `convrot8` | `1` / `true` (`low_vram`, cached TE) | `adamw8bit` | `200` steps · `2` prompts | `[512, 768]` |
+| **T4 16 GB** | Rejected | Rejected | — | — | — | Unsupported (SM 7.5 lacks native `bf16`) |
 
-`convrot8` downloads MOSS-Image's pre-quantized `Comfy-Org/MOSS-Image` checkpoints directly rather than quantizing `bf16` on the fly.
+`convrot8` downloads MOSS-Image's pre-quantized `Comfy-Org/MOSS-Image` checkpoints directly rather than quantizing `bf16` on the fly. On **G4 (sm_120)**, disabling `quantize`, `low_vram`, and `gradient_checkpointing` while raising `batch_size` to `2–4` and keeping `sample_every: 250` with 1–2 prompts saturates the ~960 TFLOPS BF16 tensor cores and avoids `sm_120` kernel fallbacks.
+
+## Interactive Web Studio
+
+Start the browser-based MOSS-Image LoKr Configurator, Dataset/Mask QA Inspector, and Safetensors Validator:
+```bash
+npm install
+npm run dev
+```
 
 ## ComfyUI Evaluation Protocol (v0.42.0+)
 

@@ -123,6 +123,18 @@ class TestRunJob(unittest.TestCase):
         self.assertFalse(p_80["quantize"])
         self.assertFalse(p_80["quantize_te"])
 
+        g4 = run_job.GpuInfo("NVIDIA RTX PRO 6000 Blackwell", 97887, (12, 0))
+        p_g4 = run_job.select_hardware_profile(g4)
+        self.assertEqual(p_g4["name"], "g4_96g")
+        self.assertFalse(p_g4["quantize"])
+        self.assertFalse(p_g4["quantize_te"])
+        self.assertFalse(p_g4["low_vram"])
+        self.assertEqual(p_g4["batch_size"], 4)
+        self.assertFalse(p_g4["gradient_checkpointing"])
+        self.assertEqual(p_g4["optimizer"], "adamw")
+        self.assertEqual(p_g4["sample_every"], 250)
+        self.assertEqual(p_g4["max_sample_prompts"], 2)
+
     def test_compute_steps_scaling(self):
         self.assertEqual(run_job.compute_steps(10), 1000)
         self.assertEqual(run_job.compute_steps(25), 1000)
@@ -153,6 +165,26 @@ class TestRunJob(unittest.TestCase):
         self.assertEqual(proc["datasets"][0]["mask_min_value"], 0.1)
         self.assertEqual(len(proc["sample"]["prompts"]), 2)
         self.assertTrue(all("[trigger]" in p for p in proc["sample"]["prompts"]))
+
+    def test_render_config_g4_blackwell_saturation(self):
+        cfg = run_job.render_config(
+            run_name="char_g4_v1",
+            trigger_word="ohwx",
+            dataset_dir=Path("/content/work/dataset"),
+            output_dir=Path("/content/work/output"),
+            profile=run_job.PROFILES["g4_96g"],
+            steps=1250,
+        )
+        proc = cfg["config"]["process"][0]
+        self.assertFalse(proc["model"]["quantize"])
+        self.assertFalse(proc["model"]["quantize_te"])
+        self.assertFalse(proc["model"]["low_vram"])
+        self.assertEqual(proc["train"]["batch_size"], 4)
+        self.assertFalse(proc["train"]["gradient_checkpointing"])
+        self.assertEqual(proc["train"]["optimizer"], "adamw")
+        self.assertEqual(proc["save"]["save_every"], 250)
+        self.assertEqual(proc["sample"]["sample_every"], 250)
+        self.assertEqual(len(proc["sample"]["prompts"]), 2)
 
 
 if __name__ == "__main__":

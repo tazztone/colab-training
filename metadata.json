@@ -1,0 +1,5 @@
+{
+  "name": "MOSS-Image LoKr Training Studio",
+  "description": "Deterministic MOSS-Image character LoKr training configurator, dataset prep & mask QA inspector, safetensors integrity validator, and Colab launch harness.",
+  "requestFramePermissions": []
+}
