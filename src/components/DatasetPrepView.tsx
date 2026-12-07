@@ -160,15 +160,15 @@ export const DatasetPrepView: React.FC<DatasetPrepViewProps> = ({
     <div className="space-y-8">
       <section className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div className="max-w-2xl">
-          <p className="text-xs font-medium text-slate-500">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
             prep_dataset.py · EXIF Sanitization · OpenRouter VLM Captions · BiRefNet Mask QA
           </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl [text-wrap:balance]">
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100 sm:text-3xl [text-wrap:balance]">
             Dataset Prep &amp; Mask Contact Sheet QA
           </h1>
-          <p className="mt-2 text-sm leading-relaxed text-slate-600">
-            Inspect captions for the <code className="text-xs text-slate-800">[trigger]</code> placeholder (mapped to{' '}
-            <code className="text-xs text-slate-800">{triggerWord}</code> at training time), verify short-side resolution,
+          <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+            Inspect captions for the <code className="text-xs text-slate-800 dark:text-slate-200">[trigger]</code> placeholder (mapped to{' '}
+            <code className="text-xs text-slate-800 dark:text-slate-200">{triggerWord}</code> at training time), verify short-side resolution,
             and review BiRefNet mask coverage before staging on Colab NVMe.
           </p>
         </div>
@@ -185,7 +185,7 @@ export const DatasetPrepView: React.FC<DatasetPrepViewProps> = ({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-slate-900 rounded-md hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white dark:text-slate-950 bg-slate-900 dark:bg-slate-100 rounded-md hover:bg-slate-800 dark:hover:bg-white transition-colors whitespace-nowrap shrink-0"
           >
             <Upload className="w-3.5 h-3.5" />
             Add Local Images / .txt
@@ -193,7 +193,7 @@ export const DatasetPrepView: React.FC<DatasetPrepViewProps> = ({
           <button
             type="button"
             onClick={handleNormalizeAll}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-md hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
           >
             <Wand2 className="w-3.5 h-3.5" />
             Normalize Captions
@@ -201,7 +201,7 @@ export const DatasetPrepView: React.FC<DatasetPrepViewProps> = ({
           <button
             type="button"
             onClick={handleExportManifest}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-md hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
           >
             <Download className="w-3.5 h-3.5" />
             Export QA JSON
@@ -210,54 +210,54 @@ export const DatasetPrepView: React.FC<DatasetPrepViewProps> = ({
       </section>
 
       {/* Summary Strip */}
-      <section className="grid grid-cols-2 gap-4 md:grid-cols-4 bg-white border border-slate-200 rounded-lg p-5">
+      <section className="grid grid-cols-2 gap-4 md:grid-cols-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-5">
         <div>
-          <p className="text-xs text-slate-500">Kept Images</p>
-          <p className="mt-1 text-2xl font-semibold font-mono tabular-nums text-slate-900">
+          <p className="text-xs text-slate-500 dark:text-slate-400">Kept Images</p>
+          <p className="mt-1 text-2xl font-semibold font-mono tabular-nums text-slate-900 dark:text-slate-100">
             {keptItems.length}
           </p>
-          <p className="mt-0.5 text-xs text-slate-500">
+          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
             Target 20–45 images · min {minShortSide}px
           </p>
         </div>
         <div>
-          <p className="text-xs text-slate-500">Skipped (&lt;{minShortSide}px)</p>
-          <p className="mt-1 text-2xl font-semibold font-mono tabular-nums text-slate-900">
+          <p className="text-xs text-slate-500 dark:text-slate-400">Skipped (&lt;{minShortSide}px)</p>
+          <p className="mt-1 text-2xl font-semibold font-mono tabular-nums text-slate-900 dark:text-slate-100">
             {skippedSmallCount}
           </p>
-          <label className="mt-1 inline-flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer">
+          <label className="mt-1 inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 cursor-pointer">
             <input
               type="checkbox"
               checked={allowSmall}
               onChange={(e) => setAllowSmall(e.target.checked)}
-              className="h-3.5 w-3.5 rounded border-slate-300"
+              className="h-3.5 w-3.5 rounded border-slate-300 dark:border-slate-600 accent-slate-900 dark:accent-slate-200"
             />
             Allow small images
           </label>
         </div>
         <div>
-          <p className="text-xs text-slate-500">Flagged Masks (&lt;15% / &gt;85%)</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">Flagged Masks (&lt;15% / &gt;85%)</p>
           <p
             className={`mt-1 text-2xl font-semibold font-mono tabular-nums ${
-              flaggedMasksCount > 0 ? 'text-amber-700' : 'text-emerald-700'
+              flaggedMasksCount > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'
             }`}
           >
             {flaggedMasksCount}
           </p>
-          <p className="mt-0.5 text-xs text-slate-500">
+          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
             {flaggedMasksCount > 0 ? 'Review or drop before run' : 'All active masks nominal'}
           </p>
         </div>
         <div>
-          <p className="text-xs text-slate-500">Missing [trigger]</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">Missing [trigger]</p>
           <p
             className={`mt-1 text-2xl font-semibold font-mono tabular-nums ${
-              missingTriggerCount > 0 ? 'text-red-600' : 'text-emerald-700'
+              missingTriggerCount > 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'
             }`}
           >
             {missingTriggerCount}
           </p>
-          <p className="mt-0.5 text-xs text-slate-500">
+          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
             {missingTriggerCount > 0 ? 'Click Normalize Captions' : 'All captions verified'}
           </p>
         </div>
@@ -265,7 +265,7 @@ export const DatasetPrepView: React.FC<DatasetPrepViewProps> = ({
 
       {/* Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
+        <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-lg">
           {(
             [
               { id: 'all', label: `All (${items.length})` },
@@ -285,8 +285,8 @@ export const DatasetPrepView: React.FC<DatasetPrepViewProps> = ({
               onClick={() => setFilterMode(tab.id)}
               className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
                 filterMode === tab.id
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
               }`}
             >
               {tab.label}
@@ -295,7 +295,7 @@ export const DatasetPrepView: React.FC<DatasetPrepViewProps> = ({
         </div>
 
         <div className="flex items-center gap-3">
-          <label className="inline-flex items-center gap-2 text-xs text-slate-600">
+          <label className="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
             <span>Min short side</span>
             <input
               type="number"
@@ -313,14 +313,14 @@ export const DatasetPrepView: React.FC<DatasetPrepViewProps> = ({
                   }))
                 );
               }}
-              className="w-20 rounded-md border border-slate-200 bg-white px-2 py-1 font-mono text-xs tabular-nums text-slate-900"
+              className="w-20 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1 font-mono text-xs tabular-nums text-slate-900 dark:text-slate-100 focus:border-slate-900 dark:focus:border-slate-400 focus:outline-none"
             />
           </label>
 
           <button
             type="button"
             onClick={() => setShowMaskOverlay((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-md hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
           >
             {showMaskOverlay ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
             {showMaskOverlay ? 'Mask Overlay On' : 'Mask Overlay Off'}
@@ -332,7 +332,7 @@ export const DatasetPrepView: React.FC<DatasetPrepViewProps> = ({
               setItems(SAMPLE_DATASET_ITEMS);
               setSelectedId(SAMPLE_DATASET_ITEMS[0].id);
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 transition-colors whitespace-nowrap shrink-0"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             Reset Samples
@@ -344,9 +344,9 @@ export const DatasetPrepView: React.FC<DatasetPrepViewProps> = ({
       <section className="grid grid-cols-1 gap-8 lg:grid-cols-12 items-start">
         <div className="lg:col-span-7 grid grid-cols-1 gap-4 sm:grid-cols-2">
           {visibleItems.length === 0 ? (
-            <div className="sm:col-span-2 bg-white border border-slate-200 rounded-lg p-10 text-center">
-              <p className="text-sm font-medium text-slate-900">No items match this filter</p>
-              <p className="mt-1 text-xs text-slate-500">
+            <div className="sm:col-span-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-10 text-center">
+              <p className="text-sm font-medium text-slate-900 dark:text-slate-100">No items match this filter</p>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                 Switch back to All to view the full dataset contact sheet.
               </p>
             </div>
@@ -366,13 +366,13 @@ export const DatasetPrepView: React.FC<DatasetPrepViewProps> = ({
                       setSelectedId(item.id);
                     }
                   }}
-                  className={`cursor-pointer bg-white rounded-lg border overflow-hidden transition-colors ${
+                  className={`cursor-pointer bg-white dark:bg-slate-900 rounded-lg border overflow-hidden transition-colors ${
                     isSelected
-                      ? 'border-slate-900 ring-1 ring-slate-900'
-                      : 'border-slate-200 hover:border-slate-400'
+                      ? 'border-slate-900 dark:border-slate-300 ring-1 ring-slate-900 dark:ring-slate-300'
+                      : 'border-slate-200 dark:border-slate-800 hover:border-slate-400 dark:hover:border-slate-600'
                   }`}
                 >
-                  <div className="relative aspect-square bg-slate-100 overflow-hidden">
+                  <div className="relative aspect-square bg-slate-100 dark:bg-slate-950 overflow-hidden">
                     <img
                       src={item.previewUrl}
                       alt={item.sanitizedStem}
@@ -408,17 +408,17 @@ export const DatasetPrepView: React.FC<DatasetPrepViewProps> = ({
                     </div>
                   </div>
                   <div className="p-3.5 space-y-1.5">
-                    <div className="flex items-center justify-between text-xs text-slate-500 font-mono tabular-nums">
+                    <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
                       <span>
                         {item.width}×{item.height} · {item.ext}
                       </span>
                       <span
                         className={
                           !item.maskIncluded
-                            ? 'text-slate-500'
+                            ? 'text-slate-500 dark:text-slate-400'
                             : flagged
-                              ? 'text-red-600 font-medium'
-                              : 'text-emerald-700 font-medium'
+                              ? 'text-red-600 dark:text-red-400 font-medium'
+                              : 'text-emerald-700 dark:text-emerald-400 font-medium'
                         }
                       >
                         {!item.maskIncluded
@@ -428,7 +428,7 @@ export const DatasetPrepView: React.FC<DatasetPrepViewProps> = ({
                             : 'Nominal mask'}
                       </span>
                     </div>
-                    <p className="text-xs text-slate-700 line-clamp-2 leading-relaxed">
+                    <p className="text-xs text-slate-700 dark:text-slate-300 line-clamp-2 leading-relaxed">
                       {item.caption}
                     </p>
                   </div>
@@ -441,23 +441,23 @@ export const DatasetPrepView: React.FC<DatasetPrepViewProps> = ({
         {/* Selected Image QA Editor */}
         <div className="lg:col-span-5 space-y-6">
           {activeItem && (
-            <div className="bg-white border border-slate-200 rounded-lg p-6 space-y-5">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-6 space-y-5">
+              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
                 <div>
-                  <h2 className="text-base font-semibold text-slate-900">
+                  <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                     Sidecar Caption &amp; Mask QA
                   </h2>
-                  <p className="text-xs font-mono text-slate-500 mt-0.5">
+                  <p className="text-xs font-mono text-slate-500 dark:text-slate-400 mt-0.5">
                     {activeItem.sanitizedStem}.txt · {activeItem.width}×{activeItem.height}
                   </p>
                 </div>
                 {activeItem.caption.includes('[trigger]') ? (
-                  <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
+                  <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     Trigger OK
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 text-xs font-medium text-red-600">
+                  <span className="inline-flex items-center gap-1 text-xs font-medium text-red-600 dark:text-red-400">
                     <AlertTriangle className="w-3.5 h-3.5" />
                     Missing [trigger]
                   </span>
@@ -465,7 +465,7 @@ export const DatasetPrepView: React.FC<DatasetPrepViewProps> = ({
               </div>
 
               <label className="block">
-                <span className="text-xs font-medium text-slate-700">
+                <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
                   Caption Text (describe variable traits only; bind identity to [trigger])
                 </span>
                 <textarea
@@ -474,7 +474,7 @@ export const DatasetPrepView: React.FC<DatasetPrepViewProps> = ({
                   onChange={(e) =>
                     handleUpdateItem(activeItem.id, { caption: e.target.value })
                   }
-                  className="mt-1.5 w-full rounded-md border border-slate-200 bg-white p-3 text-sm leading-relaxed text-slate-900 focus:border-slate-900 focus:outline-none"
+                  className="mt-1.5 w-full rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 p-3 text-sm leading-relaxed text-slate-900 dark:text-slate-100 focus:border-slate-900 dark:focus:border-slate-400 focus:outline-none"
                 />
               </label>
 
@@ -486,21 +486,21 @@ export const DatasetPrepView: React.FC<DatasetPrepViewProps> = ({
                       caption: normalizeCaption(activeItem.caption),
                     })
                   }
-                  className="px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 rounded-md hover:bg-slate-200 transition-colors"
+                  className="px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 rounded-md hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors shrink-0"
                 >
                   Apply _normalize_caption()
                 </button>
-                <span className="text-xs font-mono text-slate-500">
+                <span className="text-xs font-mono text-slate-500 dark:text-slate-400 truncate">
                   Resolved: &ldquo;{activeItem.caption.replace(/\[trigger\]/g, triggerWord).slice(0, 36)}…&rdquo;
                 </span>
               </div>
 
-              <div className="pt-4 border-t border-slate-100 space-y-3">
+              <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-slate-900">
+                  <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
                     BiRefNet Foreground Coverage QA
                   </span>
-                  <span className="font-mono text-xs tabular-nums text-slate-700">
+                  <span className="font-mono text-xs tabular-nums text-slate-700 dark:text-slate-300">
                     {Math.round(activeItem.fgRatio * 100)}% (safe: 15%–85%)
                   </span>
                 </div>
@@ -514,23 +514,23 @@ export const DatasetPrepView: React.FC<DatasetPrepViewProps> = ({
                       fgRatio: Number(e.target.value) / 100,
                     })
                   }
-                  className="w-full accent-slate-900"
+                  className="w-full accent-slate-900 dark:accent-slate-200"
                 />
                 <div className="flex items-center justify-between pt-1">
-                  <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                  <label className="inline-flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={activeItem.maskIncluded}
                       onChange={(e) =>
                         handleUpdateItem(activeItem.id, { maskIncluded: e.target.checked })
                       }
-                      className="h-4 w-4 rounded border-slate-300"
+                      className="h-4 w-4 rounded border-slate-300 dark:border-slate-600 accent-slate-900 dark:accent-slate-200"
                     />
                     Include mask in training loss (mask_min_value: 0.1)
                   </label>
                 </div>
                 {activeItem.maskIncluded && isMaskFlagged(activeItem.fgRatio) && (
-                  <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-md p-3 leading-relaxed">
+                  <p className="text-xs text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/35 border border-red-200 dark:border-red-800/70 rounded-md p-3 leading-relaxed">
                     Coverage is outside 15%–85%. Per QA Gate, inspect the BiRefNet silhouette and
                     either re-mask or drop this mask before starting G4 training.
                   </p>
@@ -540,21 +540,21 @@ export const DatasetPrepView: React.FC<DatasetPrepViewProps> = ({
           )}
 
           {/* VLM System Prompt Reference */}
-          <div className="bg-white border border-slate-200 rounded-lg p-5">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-5">
             <button
               type="button"
               onClick={() => setShowPromptRef((v) => !v)}
               className="w-full flex items-center justify-between text-left"
             >
-              <span className="text-sm font-semibold text-slate-900">
+              <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                 OpenRouter VLM Captioning System Prompt
               </span>
-              <span className="text-xs text-slate-500">
+              <span className="text-xs text-slate-500 dark:text-slate-400">
                 {showPromptRef ? 'Hide' : 'Inspect'}
               </span>
             </button>
             {showPromptRef && (
-              <p className="mt-3 pt-3 border-t border-slate-100 text-xs font-mono leading-relaxed text-slate-700">
+              <p className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 text-xs font-mono leading-relaxed text-slate-700 dark:text-slate-300">
                 {CAPTION_SYSTEM_PROMPT}
               </p>
             )}

@@ -318,7 +318,7 @@ def build_subprocess_env(env_file: Path | None) -> dict[str, str]:
         if cand and cand.is_file():
             for k, v in load_env_file(cand).items():
                 env.setdefault(k, v)
-    env.setdefault("HF_HUB_ENABLE_HF_TRANSFER", "1")
+    env.setdefault("HF_XET_HIGH_PERFORMANCE", "1")
     return env
 
 

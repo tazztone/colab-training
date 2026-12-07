@@ -25,7 +25,47 @@ python3 scripts/run_job.py \
   --drive-out-dir /content/drive/MyDrive/<your_folder>/lora_outputs
 ```
 
-> **Storage note:** Do **not** download base MOSS-Image or Qwen3.5 weights (~20–29 GB) to Google Drive, and never train directly off `/content/drive/` FUSE. Colab pulls weights directly from Hugging Face onto local NVMe (`HF_HUB_ENABLE_HF_TRANSFER=1` + `HF_XET_HIGH_PERFORMANCE=1`). Keep Drive for dataset `.zip`s, prepped caption/mask caches, and finished LoKr checkpoints.
+## Local Terminal Quickstart (`google-colab-cli`)
+
+Prefer driving Colab GPUs headlessly from your local terminal or local coding agent (macOS / Linux / WSL) without opening the browser notebook? Install the official [`google-colab-cli`](https://github.com/googlecolab/google-colab-cli) once and use the guided local orchestrator (`scripts/colab_cli.py`):
+
+```bash
+# One-time local install & OAuth
+uv tool install google-colab-cli
+colab auth
+
+# Copy .env.example -> .env locally (set HF_TOKEN and optional OPENROUTER_API_KEY)
+cp .env.example .env
+
+# 1. Provision G4 High-RAM VM, mount Drive, bootstrap harness, and upload /content/work/.env (chmod 600)
+python3 scripts/colab_cli.py up -s moss-g4 --gpu G4 --profile g4_96g --env-file .env
+
+# 2. Optional: push a local .zip into Google Drive first (skip if already uploaded to Drive)
+python3 scripts/colab_cli.py upload-dataset -s moss-g4 \
+  --local-zip ./my_char.zip \
+  --drive-dest /content/drive/MyDrive/datasets/my_char.zip
+
+# 3. Prep dataset on Colab NVMe & mirror captions/masks to Drive cache
+python3 scripts/colab_cli.py prep -s moss-g4 \
+  --input /content/drive/MyDrive/datasets/my_char.zip \
+  --caption \
+  --drive-cache-dir /content/drive/MyDrive/datasets/my_char_prepped
+
+# 4. Mandatory QA Gate: inspect 3 sample .txt captions & local mask_preview.jpg before training
+python3 scripts/colab_cli.py qa -s moss-g4 --local-qa-dir ./qa_review
+
+# 5. Dry-run config invariants, then launch supervised training with crash-safe Drive sync
+python3 scripts/colab_cli.py train -s moss-g4 --run-name my_char_v1 --trigger ohwx --profile g4_96g --drive-out-dir /content/drive/MyDrive/datasets/lora_outputs --dry-run
+python3 scripts/colab_cli.py train -s moss-g4 --run-name my_char_v1 --trigger ohwx --profile g4_96g --drive-out-dir /content/drive/MyDrive/datasets/lora_outputs
+
+# 6. Inspect mid-run sample grids locally & terminate VM immediately when done to save CCUs
+python3 scripts/colab_cli.py pull-samples -s moss-g4 --run-name my_char_v1 --local-dir ./qa_review
+python3 scripts/colab_cli.py stop -s moss-g4
+```
+
+Pass `--print-only` before any subcommand to inspect the exact `colab` commands without executing them.
+
+> **Storage note:** Do **not** download base MOSS-Image or Qwen3.5 weights (~20–29 GB) to Google Drive, and never train directly off `/content/drive/` FUSE. Colab pulls weights directly from Hugging Face onto local NVMe (`HF_XET_HIGH_PERFORMANCE=1`). Keep Drive for dataset `.zip`s, prepped caption/mask caches, and finished LoKr checkpoints.
 
 ## Hardware Profiles (`scripts/run_job.py`)
 

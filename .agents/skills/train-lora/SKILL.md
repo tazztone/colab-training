@@ -6,8 +6,9 @@ description: End-to-end SOP for preparing a character dataset, verifying caption
 # Train MOSS-Image Character LoKr (Colab SOP)
 
 ## 1. Preflight
-1. Verify GPU (`nvidia-smi --query-gpu=name,memory.total,compute_cap --format=csv,noheader,nounits`) is `SM >= 8.0` (L4 or A100) and `/content/work/.env` exists.
-2. Confirm source dataset path on Google Drive (`.zip` or folder) and desired `run_name` and `trigger_word` (default `ohwx`).
+1. **Browser Colab mode:** Verify GPU (`nvidia-smi --query-gpu=name,memory.total,compute_cap --format=csv,noheader,nounits`) is `SM >= 8.0` (G4 Blackwell, A100, or L4) and `/content/work/.env` exists.
+2. **Local terminal mode (`google-colab-cli`):** Run `python3 scripts/colab_cli.py up -s <session> --gpu <G4|A100|L4> --env-file .env` to provision High-RAM GPU, mount Drive, bootstrap `/content/trainer` + pinned `ai-toolkit`, and upload `/content/work/.env` (`chmod 600`). If the dataset `.zip` is local rather than in Drive, push it to Drive first with `python3 scripts/colab_cli.py upload-dataset -s <session> --local-zip <local.zip> --drive-dest /content/drive/MyDrive/datasets/<dataset.zip>`.
+3. Confirm source dataset path on Google Drive (`.zip` or folder) and desired `run_name` and `trigger_word` (default `ohwx`). Use `colab_cli.py qa` for the mandatory QA pause, `colab_cli.py pull-samples` for mid-run review, and `colab_cli.py stop` immediately after final Drive sync.
 
 ## 2. Dataset Prep
 Run `scripts/prep_dataset.py`:
