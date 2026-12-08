@@ -65,6 +65,27 @@ python3 scripts/colab_cli.py stop -s moss-g4
 
 Pass `--print-only` before any subcommand to inspect the exact `colab` commands without executing them.
 
+### Scarce GPU Wait Queue (`scripts/colab_cli.py queue`)
+
+When G4 or A100 capacity is busy, use `queue` to retry politely over hours with jittered backoff, orphan-session cleanup (protecting against `ReadTimeout` CCU leaks), optional ntfy/Discord/Slack alerts (`COLAB_NOTIFY_WEBHOOK_URL` in `.env`), and either **strict** (`--fallback-strategy strict`) or **tiered fallback** (`--gpu-order G4,A100,L4`) GPU selection:
+
+```bash
+# Auto-train overnight once a GPU lands (restores your QA-verified Drive prep cache, trains, and guarantees `colab stop`)
+python3 scripts/colab_cli.py queue -s moss-night \
+  --mode train-and-stop \
+  --gpu-order G4,A100,L4 --fallback-strategy windowed --tier-wait-min 60 \
+  --poll-sec 300 --max-poll-sec 900 --max-wait-hours 6 \
+  --env-file .env --log-file ./queue.log \
+  --run-name my_char_v1 --trigger ohwx --profile auto \
+  --input /content/drive/MyDrive/datasets/my_char.zip \
+  --restore-cache-dir /content/drive/MyDrive/datasets/my_char_prepped \
+  --drive-out-dir /content/drive/MyDrive/datasets/lora_outputs
+
+# Or provision + notify only (strict G4 wait, alerts you when ready for interactive prep/QA)
+python3 scripts/colab_cli.py queue -s moss-g4 \
+  --mode provision-only --gpu-order G4 --fallback-strategy strict --max-wait-hours 6 --env-file .env
+```
+
 > **Storage note:** Do **not** download base MOSS-Image or Qwen3.5 weights (~20–29 GB) to Google Drive, and never train directly off `/content/drive/` FUSE. Colab pulls weights directly from Hugging Face onto local NVMe (`HF_XET_HIGH_PERFORMANCE=1`). Keep Drive for dataset `.zip`s, prepped caption/mask caches, and finished LoKr checkpoints.
 
 ## Hardware Profiles (`scripts/run_job.py`)

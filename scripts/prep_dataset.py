@@ -393,6 +393,67 @@ def mirror_prep_to_drive(
     return copied
 
 
+def restore_prep_from_drive(
+    dataset_dir: Path,
+    drive_cache_dir: Path,
+    *,
+    mask_dir: Path | None = None,
+    restore_masks: bool = False,
+) -> dict[str, int]:
+    """Restore QA-verified captions and optional masks from Drive prep cache onto local NVMe."""
+    if not drive_cache_dir.is_dir():
+        raise FileNotFoundError(f"Drive prep cache directory not found: {drive_cache_dir}")
+
+    kept_stems = {
+        p.stem
+        for p in dataset_dir.iterdir()
+        if p.is_file() and not p.name.startswith(".") and p.suffix.lower() in IMAGE_EXTENSIONS
+    }
+
+    restored_captions = 0
+    captions_src = drive_cache_dir / "captions"
+    if captions_src.is_dir():
+        for txt in sorted(captions_src.glob("*.txt")):
+            if txt.stem in kept_stems:
+                shutil.copy2(txt, dataset_dir / txt.name)
+                restored_captions += 1
+
+    restored_masks = 0
+    if restore_masks and mask_dir is not None:
+        masks_src = drive_cache_dir / "masks"
+        if not masks_src.is_dir():
+            raise FileNotFoundError(f"Drive prep cache masks directory not found: {masks_src}")
+        mask_dir.mkdir(parents=True, exist_ok=True)
+        for m in sorted(masks_src.glob("*.png")):
+            if m.stem in kept_stems:
+                shutil.copy2(m, mask_dir / m.name)
+                restored_masks += 1
+
+    return {
+        "restored_captions": restored_captions,
+        "restored_masks": restored_masks,
+    }
+
+
+def verify_dataset_captions(dataset_dir: Path) -> list[str]:
+    """Return image filenames missing a .txt sidecar or missing the [trigger] token."""
+    problems: list[str] = []
+    images = [
+        p
+        for p in sorted(dataset_dir.iterdir())
+        if p.is_file() and not p.name.startswith(".") and p.suffix.lower() in IMAGE_EXTENSIONS
+    ]
+    for img_path in images:
+        txt_path = img_path.with_suffix(".txt")
+        if not txt_path.is_file():
+            problems.append(f"{img_path.name} (missing .txt)")
+            continue
+        text = txt_path.read_text(encoding="utf-8").strip()
+        if not text or "[trigger]" not in text:
+            problems.append(f"{img_path.name} (missing [trigger])")
+    return problems
+
+
 def _resolve_api_key(env_file: Path | None) -> str | None:
     if os.environ.get("OPENROUTER_API_KEY"):
         return os.environ["OPENROUTER_API_KEY"]
@@ -419,6 +480,9 @@ def main() -> int:
     parser.add_argument("--mask", action="store_true")
     parser.add_argument("--birefnet-model", default="ZhengPeng7/BiRefNet")
     parser.add_argument("--drive-cache-dir", type=Path, default=None)
+    parser.add_argument("--restore-cache-dir", type=Path, default=None)
+    parser.add_argument("--restore-masks", action="store_true")
+    parser.add_argument("--require-captions", action="store_true")
     parser.add_argument("--env-file", type=Path, default=None)
     args = parser.parse_args()
 
@@ -430,6 +494,15 @@ def main() -> int:
     )
     kept: list[Path] = res["kept"]  # type: ignore[assignment]
     skipped_small: list[str] = res["skipped_small"]  # type: ignore[assignment]
+
+    restored = {"restored_captions": 0, "restored_masks": 0}
+    if args.restore_cache_dir is not None:
+        restored = restore_prep_from_drive(
+            args.output_dir,
+            args.restore_cache_dir,
+            mask_dir=args.mask_dir,
+            restore_masks=args.restore_masks,
+        )
 
     captioned: list[Path] = []
     if args.caption:
@@ -454,6 +527,14 @@ def main() -> int:
             preview_path=args.preview_path,
         )
 
+    if args.require_captions:
+        caption_issues = verify_dataset_captions(args.output_dir)
+        if caption_issues:
+            preview = ", ".join(caption_issues[:8])
+            raise RuntimeError(
+                f"Dataset failed QA caption check ({len(caption_issues)} issue(s)): {preview}"
+            )
+
     if args.drive_cache_dir is not None:
         mirror_prep_to_drive(
             args.output_dir,
@@ -465,6 +546,8 @@ def main() -> int:
     summary = {
         "kept_images": len(kept),
         "skipped_small": skipped_small,
+        "restored_captions": restored["restored_captions"],
+        "restored_masks": restored["restored_masks"],
         "captioned": len(captioned),
         "masks_generated": len(mask_reports),
         "flagged_masks": [

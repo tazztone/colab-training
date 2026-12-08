@@ -7,7 +7,7 @@
 
 ## Deterministic CLI First
 - Do NOT hand-edit YAML configs or spawn ad-hoc background sync loops. Always use:
-  - `python3 scripts/colab_cli.py` (optional local orchestrator wrapping `google-colab-cli` for guided `up`, `upload-dataset`, `prep`, `qa`, `train`, `pull-samples`, `status`, and `stop` lifecycles).
+  - `python3 scripts/colab_cli.py` (optional local orchestrator wrapping `google-colab-cli` for guided `up`, `queue`, `upload-dataset`, `prep`, `qa`, `train`, `pull-samples`, `status`, and `stop` lifecycles).
   - `python3 scripts/prep_dataset.py` (unzip/flatten, EXIF transpose, OpenRouter VLM captioning, optional BiRefNet masking + QA contact sheet, Drive prep cache).
   - `python3 scripts/run_job.py` (GPU tier detection, YAML rendering + invariant checks, supervised `ai-toolkit/run.py` execution, crash-safe Drive sync with guaranteed final flush).
 

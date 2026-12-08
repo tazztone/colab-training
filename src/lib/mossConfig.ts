@@ -78,6 +78,25 @@ export type GpuSimResult =
   | { ok: true; profile: HardwareProfile }
   | { ok: false; error: string };
 
+export type QueueMode = 'train-and-stop' | 'provision-only';
+export type FallbackStrategy = 'windowed' | 'strict' | 'cycle';
+
+export interface QueueCliOptions {
+  sessionName: string;
+  mode: QueueMode;
+  fallbackStrategy: FallbackStrategy;
+  gpuOrder: string;
+  tierWaitMin: number;
+  pollMin: number;
+  maxPollMin: number;
+  maxWaitHours: number;
+  driveDatasetZip: string;
+  driveCacheDir: string;
+  logFile: string;
+  webhookMode: 'none' | 'env' | 'flag';
+  notifyUrl: string;
+}
+
 export interface ColabCliOptions {
   sessionName: string;
   driveDatasetZip: string;
@@ -701,3 +720,99 @@ export function buildColabCliCommands(
     fullRunbook,
   };
 }
+
+export function buildQueueCliCommand(
+  state: JobFormState,
+  opts: QueueCliOptions
+): string {
+  const profile = HARDWARE_PROFILES[state.profileKey];
+  const session = opts.sessionName.trim() || 'moss-lokr';
+  const runName = state.runName.trim() || 'my_char_v1';
+  const trigger = state.triggerWord.trim() || 'ohwx';
+  const driveDatasetZip =
+    opts.driveDatasetZip.trim() || `/content/drive/MyDrive/datasets/${runName}.zip`;
+  const driveCacheDir =
+    opts.driveCacheDir.trim() || `/content/drive/MyDrive/datasets/${runName}_prepped`;
+  const driveOut = state.driveOutDir.trim() || '/content/drive/MyDrive/datasets/lora_outputs';
+  const steps = state.autoSteps
+    ? computeSteps(state.numImages, state.saveEvery)
+    : state.steps;
+
+  const isStrict = opts.fallbackStrategy === 'strict';
+  const gpuOrder = isStrict
+    ? profile.colabGpu
+    : opts.gpuOrder.trim() || 'G4,A100,L4';
+  const pollSec = Math.max(60, Math.round(opts.pollMin * 60));
+  const maxPollSec = Math.max(pollSec, Math.round(opts.maxPollMin * 60));
+  const maxWaitHours = Math.max(0.5, opts.maxWaitHours);
+
+  const lines: string[] = [];
+  if (opts.webhookMode === 'env') {
+    lines.push('# Uses COLAB_NOTIFY_WEBHOOK_URL from local .env (ntfy / Discord / Slack)');
+  }
+
+  const cmdArgs: string[] = [
+    'python3 scripts/colab_cli.py queue',
+    `  -s ${shellQuote(session)}`,
+    `  --mode ${opts.mode}`,
+    `  --gpu-order ${shellQuote(gpuOrder)}`,
+    `  --fallback-strategy ${opts.fallbackStrategy}`,
+  ];
+
+  if (opts.fallbackStrategy === 'windowed') {
+    cmdArgs.push(`  --tier-wait-min ${Math.max(5, Math.round(opts.tierWaitMin))}`);
+  }
+
+  cmdArgs.push(
+    `  --poll-sec ${pollSec}`,
+    `  --max-poll-sec ${maxPollSec}`,
+    `  --max-wait-hours ${maxWaitHours}`,
+    '  --env-file .env'
+  );
+
+  if (opts.logFile.trim()) {
+    cmdArgs.push(`  --log-file ${shellQuote(opts.logFile.trim())}`);
+  }
+
+  if (opts.webhookMode === 'flag') {
+    const url = opts.notifyUrl.trim() || 'https://ntfy.sh/your-private-topic';
+    cmdArgs.push(`  --notify-url ${shellQuote(url)}`);
+  }
+
+  if (opts.mode === 'train-and-stop') {
+    cmdArgs.push(
+      `  --run-name ${shellQuote(runName)}`,
+      `  --trigger ${shellQuote(trigger)}`,
+      `  --profile ${isStrict ? state.profileKey : 'auto'}`,
+      `  --input ${shellQuote(driveDatasetZip)}`,
+      `  --restore-cache-dir ${shellQuote(driveCacheDir)}`,
+      `  --steps ${steps}`
+    );
+
+    if (isStrict) {
+      cmdArgs.push(
+        `  --batch-size ${state.batchSize}`,
+        `  --optimizer ${state.optimizer}`,
+        `  --save-every ${state.saveEvery}`,
+        `  --sample-every ${state.sampleEvery}`,
+        `  --max-sample-prompts ${state.maxSamplePrompts}`
+      );
+      if (!state.gradientCheckpointing) {
+        cmdArgs.push('  --no-gradient-checkpointing');
+      }
+    }
+
+    if (state.useMasks) {
+      cmdArgs.push(`  --use-masks --mask-min-value ${state.maskMinValue}`);
+    }
+
+    cmdArgs.push(`  --drive-out-dir ${shellQuote(driveOut)}`);
+  }
+
+  const formatted = cmdArgs.map((arg, idx) =>
+    idx < cmdArgs.length - 1 ? `${arg} \\` : arg
+  );
+
+  return [...lines, ...formatted].join('\n');
+}
+

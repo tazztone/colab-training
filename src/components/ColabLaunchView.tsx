@@ -8,11 +8,16 @@ import {
   AlertTriangle,
   Laptop,
   Globe,
+  Clock,
+  Bell,
 } from 'lucide-react';
 import {
   JobFormState,
+  QueueMode,
+  FallbackStrategy,
   buildCliCommands,
   buildColabCliCommands,
+  buildQueueCliCommand,
   HARDWARE_PROFILES,
 } from '../lib/mossConfig';
 
@@ -55,6 +60,18 @@ export const ColabLaunchView: React.FC<ColabLaunchViewProps> = ({ state }) => {
   const [includeCaption, setIncludeCaption] = useState<boolean>(true);
   const [includeMasks, setIncludeMasks] = useState<boolean>(state.useMasks);
 
+  // GPU Wait Queue state
+  const [queueMode, setQueueMode] = useState<QueueMode>('train-and-stop');
+  const [fallbackStrategy, setFallbackStrategy] = useState<FallbackStrategy>('windowed');
+  const [gpuOrder, setGpuOrder] = useState<string>('G4,A100,L4');
+  const [tierWaitMin, setTierWaitMin] = useState<number>(60);
+  const [pollMin, setPollMin] = useState<number>(5);
+  const [maxPollMin, setMaxPollMin] = useState<number>(15);
+  const [maxWaitHours, setMaxWaitHours] = useState<number>(6);
+  const [queueLogFile, setQueueLogFile] = useState<string>('./queue.log');
+  const [webhookMode, setWebhookMode] = useState<'none' | 'env' | 'flag'>('env');
+  const [notifyUrl, setNotifyUrl] = useState<string>('');
+
   useEffect(() => {
     setIncludeMasks(state.useMasks);
   }, [state.useMasks]);
@@ -70,6 +87,21 @@ export const ColabLaunchView: React.FC<ColabLaunchViewProps> = ({ state }) => {
     captionModel,
     includeCaption,
     includeMasks,
+  });
+  const queueCmd = buildQueueCliCommand(state, {
+    sessionName,
+    mode: queueMode,
+    fallbackStrategy,
+    gpuOrder,
+    tierWaitMin,
+    pollMin,
+    maxPollMin,
+    maxWaitHours,
+    driveDatasetZip,
+    driveCacheDir,
+    logFile: queueLogFile,
+    webhookMode,
+    notifyUrl,
   });
 
   const hasMissingFields = !sessionName.trim() || !driveDatasetZip.trim();
@@ -383,6 +415,257 @@ if cap >= (12, 0):
               </span>
             </div>
           )}
+        </section>
+      )}
+
+      {/* Polite GPU Wait Queue (Peak-Hour & Overnight Runner) */}
+      {launchMode === 'local_cli' && (
+        <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+          <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                <Clock className="w-4 h-4 text-slate-700 dark:text-slate-300 shrink-0" />
+                Polite GPU Wait Queue (Overnight &amp; Peak-Hour Runner)
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Retries scarce Colab capacity over hours with jittered backoff, cleans up{' '}
+                <code className="text-slate-700 dark:text-slate-300">ReadTimeout</code> orphan
+                sessions, and sends optional ntfy / Discord / Slack alerts.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleCopy('cli-queue', queueCmd)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-slate-900 dark:bg-slate-100 dark:text-slate-900 rounded-md hover:bg-slate-800 dark:hover:bg-slate-200 transition-colors whitespace-nowrap shrink-0 self-start lg:self-auto"
+            >
+              {copiedId === 'cli-queue' ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-emerald-400 dark:text-emerald-600" />
+                  Queue Command Copied
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5" />
+                  Copy Queue Command
+                </>
+              )}
+            </button>
+          </div>
+
+          <div className="p-6 space-y-5">
+            <div className="flex flex-wrap items-center gap-6">
+              <div className="space-y-1.5">
+                <span className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                  After GPU Allocates
+                </span>
+                <div className="inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg">
+                  <button
+                    type="button"
+                    onClick={() => setQueueMode('train-and-stop')}
+                    className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                      queueMode === 'train-and-stop'
+                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                    }`}
+                  >
+                    Auto-Train &amp; Stop
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setQueueMode('provision-only')}
+                    className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                      queueMode === 'provision-only'
+                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                    }`}
+                  >
+                    Provision &amp; Notify
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <span className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                  GPU Selection Policy
+                </span>
+                <div className="inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg">
+                  {(
+                    [
+                      { id: 'windowed', label: 'Tiered Fallback' },
+                      { id: 'strict', label: `Strict (${profile.colabGpu} Only)` },
+                      { id: 'cycle', label: 'Cycle Tiers' },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setFallbackStrategy(opt.id)}
+                      className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                        fallbackStrategy === opt.id
+                          ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <span className="text-xs font-medium text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                  <Bell className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+                  Webhook Alerts
+                </span>
+                <div className="inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg">
+                  {(
+                    [
+                      { id: 'env', label: 'From .env' },
+                      { id: 'flag', label: 'Inline URL' },
+                      { id: 'none', label: 'Terminal Only' },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setWebhookMode(opt.id)}
+                      className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                        webhookMode === opt.id
+                          ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+              <label className="block">
+                <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                  GPU Preference Order
+                </span>
+                <input
+                  type="text"
+                  value={fallbackStrategy === 'strict' ? profile.colabGpu : gpuOrder}
+                  onChange={(e) => setGpuOrder(e.target.value)}
+                  disabled={fallbackStrategy === 'strict'}
+                  placeholder="G4,A100,L4"
+                  className="mt-1.5 w-full rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 font-mono text-xs text-slate-900 dark:text-slate-100 disabled:bg-slate-50 dark:disabled:bg-slate-900 disabled:text-slate-400 focus:border-slate-900 dark:focus:border-slate-400 focus:outline-none"
+                />
+              </label>
+
+              <label className="block">
+                <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                  Fallback Window (min)
+                </span>
+                <input
+                  type="number"
+                  min={5}
+                  max={360}
+                  value={tierWaitMin}
+                  onChange={(e) => setTierWaitMin(Math.max(5, Number(e.target.value) || 60))}
+                  disabled={fallbackStrategy !== 'windowed'}
+                  className="mt-1.5 w-full rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 font-mono text-xs tabular-nums text-slate-900 dark:text-slate-100 disabled:bg-slate-50 dark:disabled:bg-slate-900 disabled:text-slate-400 focus:border-slate-900 dark:focus:border-slate-400 focus:outline-none"
+                />
+              </label>
+
+              <label className="block">
+                <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                  Poll Interval (min)
+                </span>
+                <input
+                  type="number"
+                  min={1}
+                  max={60}
+                  value={pollMin}
+                  onChange={(e) => {
+                    const next = Math.max(1, Number(e.target.value) || 5);
+                    setPollMin(next);
+                    if (maxPollMin < next) setMaxPollMin(next);
+                  }}
+                  className="mt-1.5 w-full rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 font-mono text-xs tabular-nums text-slate-900 dark:text-slate-100 focus:border-slate-900 dark:focus:border-slate-400 focus:outline-none"
+                />
+              </label>
+
+              <label className="block">
+                <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                  Max Wait (hours)
+                </span>
+                <input
+                  type="number"
+                  min={0.5}
+                  max={24}
+                  step={0.5}
+                  value={maxWaitHours}
+                  onChange={(e) => setMaxWaitHours(Math.max(0.5, Number(e.target.value) || 6))}
+                  className="mt-1.5 w-full rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 font-mono text-xs tabular-nums text-slate-900 dark:text-slate-100 focus:border-slate-900 dark:focus:border-slate-400 focus:outline-none"
+                />
+              </label>
+
+              <label className="block">
+                <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                  Local Log File
+                </span>
+                <input
+                  type="text"
+                  value={queueLogFile}
+                  onChange={(e) => setQueueLogFile(e.target.value)}
+                  placeholder="./queue.log"
+                  className="mt-1.5 w-full rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 font-mono text-xs text-slate-900 dark:text-slate-100 focus:border-slate-900 dark:focus:border-slate-400 focus:outline-none"
+                />
+              </label>
+            </div>
+
+            {webhookMode === 'flag' && (
+              <label className="block">
+                <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                  Webhook URL (ntfy.sh, Discord, or Slack)
+                </span>
+                <input
+                  type="url"
+                  value={notifyUrl}
+                  onChange={(e) => setNotifyUrl(e.target.value)}
+                  placeholder="https://ntfy.sh/your-private-topic"
+                  className="mt-1.5 w-full rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 font-mono text-xs text-slate-900 dark:text-slate-100 focus:border-slate-900 dark:focus:border-slate-400 focus:outline-none"
+                />
+              </label>
+            )}
+
+            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+              {queueMode === 'train-and-stop' ? (
+                <>
+                  <span className="font-semibold text-slate-900 dark:text-slate-100">
+                    QA-Safe Unattended Mode:
+                  </span>{' '}
+                  Restores your pre-verified captions/masks from{' '}
+                  <code className="text-slate-800 dark:text-slate-200">{driveCacheDir}</code> onto
+                  NVMe (verifying <code className="text-slate-800 dark:text-slate-200">[trigger]</code>{' '}
+                  without re-calling OpenRouter), runs{' '}
+                  <code className="text-slate-800 dark:text-slate-200">
+                    --profile {fallbackStrategy === 'strict' ? state.profileKey : 'auto'}
+                  </code>
+                  , and guarantees <code className="text-slate-800 dark:text-slate-200">colab stop</code>{' '}
+                  when training ends or fails.
+                </>
+              ) : (
+                <>
+                  <span className="font-semibold text-slate-900 dark:text-slate-100">
+                    Provision &amp; Notify Mode:
+                  </span>{' '}
+                  Acquires and bootstraps the runtime, mounts Drive, uploads{' '}
+                  <code className="text-slate-800 dark:text-slate-200">/content/work/.env</code>, and
+                  alerts you so you can run Steps 03–07 interactively.
+                </>
+              )}
+            </p>
+          </div>
+
+          <pre className="px-6 py-5 border-t border-slate-100 dark:border-slate-800 text-xs font-mono leading-relaxed text-slate-800 dark:text-slate-200 overflow-x-auto bg-slate-50/40 dark:bg-slate-950/60">
+            {queueCmd}
+          </pre>
         </section>
       )}
 
